@@ -1,0 +1,334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Park Picker | ICE Impact</title>
+<meta name="robots" content="noindex">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+/* LPPI look, as on the large-parks map: #003B5C title band, UCLA blue, Barlow Condensed + Inter.
+   Map left, panel right (stacked under 900px). Park colors are the team's marks. */
+:root{--bg:#f4f6f8;--ink:#16212b;--mute:#4d5b66;--card:#fff;--line:#d5dde3;--band:#003b5c;--lat:#e9a23b;
+--none:#2774ae;--yes:#1b7a3f;--maybe:#9a5c00;--no:#6b6b6b;--split:#b83280;--sent:#003b5c}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
+.top{background:var(--band);color:#fff;padding:18px max(3vw,16px) 16px}
+.top h1{font:700 clamp(28px,3.4vw,40px)/1.05 "Barlow Condensed",sans-serif;margin:0 0 6px;text-wrap:balance}
+.top p{margin:0;max-width:80ch;color:#d6e4ee}
+.wrap{display:grid;grid-template-columns:minmax(0,1fr) 390px}
+.mapbox{position:relative;border-right:1px solid var(--line)}
+#map{position:absolute;inset:0;background:#e8ecef}
+.leaflet-container{font:inherit}
+.legend{position:absolute;left:10px;bottom:24px;z-index:500;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
+.legend summary{cursor:pointer;font-weight:600;min-height:28px;line-height:28px}#legend{display:grid;gap:3px;padding-bottom:4px}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+#load{position:absolute;inset:0;display:grid;place-items:center;z-index:600;background:#e8ecef;color:var(--mute)}
+.panel{overflow-y:auto;padding:14px 16px 24px}
+.tally{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
+.chip b{font-weight:600}.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+label{font-size:12px;color:var(--mute);display:grid;gap:2px}
+.full{grid-column:1/-1}
+input,select,textarea,button{font:inherit;font-size:16px;color:var(--ink)}
+input[type=search],input[type=text],input[type=password],select,textarea{width:100%;background:var(--card);border:1px solid var(--line);border-radius:6px;padding:7px 8px;min-height:40px}
+.types{display:flex;flex-wrap:wrap;gap:4px 12px}
+.types label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px}
+button{cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:8px 12px;min-height:44px}
+button.primary{background:var(--none);border-color:var(--none);color:#fff}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #ffb81c;outline-offset:1px}
+button:disabled{opacity:.5;cursor:not-allowed}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
+.card h2{font:700 24px/1.1 "Barlow Condensed",sans-serif;margin:0 0 4px}
+.sub{color:var(--mute);font-size:13px;margin:0 0 8px}
+.facts{margin:0 0 10px;padding:0;list-style:none;font-size:14px;display:grid;gap:3px}
+.flag{font-size:13px;border-left:3px solid var(--maybe);padding:2px 8px;margin:6px 0}
+.votebar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
+.votebar button[aria-pressed=true]{color:#fff;border-color:transparent}
+.v-yes[aria-pressed=true]{background:var(--yes)}.v-maybe[aria-pressed=true]{background:var(--maybe)}.v-no[aria-pressed=true]{background:var(--no)}
+.others{list-style:none;margin:8px 0 0;padding:0;font-size:14px;display:grid;gap:6px}
+.others q{display:block;color:var(--mute);quotes:none}
+.hint{color:var(--mute);font-size:14px;margin:4px 0}
+#signin{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#signin button{grid-column:1/-1}
+#who{font-size:14px;display:flex;justify-content:space-between;align-items:center;gap:8px}
+#who button{min-height:36px;padding:4px 10px;font-size:14px}
+.list{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
+.list li{border-bottom:1px solid var(--line)}
+.list button{all:unset;box-sizing:border-box;display:grid;grid-template-columns:12px minmax(0,1fr) auto;gap:8px;align-items:center;width:100%;padding:8px 4px;cursor:pointer;min-height:44px}
+.list button:focus-visible{outline:3px solid #ffb81c}
+.nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.meta{font-size:12px;color:var(--mute);white-space:nowrap;text-align:right}
+.row{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:12px 0 6px}
+.row h3{margin:0;font-size:14px}
+#msg{font-size:13px;color:var(--mute);min-height:1.5em}
+#csvbox{display:none;width:100%;height:120px;margin-top:6px;font-size:12px}
+.foot{font-size:12px;color:var(--mute);padding:10px max(3vw,16px);border-top:1px solid var(--line);margin:0}
+@media(min-width:901px){body{height:100vh;display:flex;flex-direction:column}.wrap{flex:1;min-height:0}}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.mapbox{height:62vh;border-right:0;border-bottom:1px solid var(--line)}.panel{overflow:visible}}
+</style>
+</head>
+<body>
+<header class="top">
+<h1>Which parks should we ask for data on?</h1>
+<p>Click a park, mark it Worth it, Maybe or Skip, and add a note. Everyone on the team sees the same marks. Navy parks are the six already sent to Advan. Orange shading shows 50%+ Latino neighborhoods.</p>
+</header>
+<main class="wrap">
+<section class="mapbox" aria-label="Map of candidate parks">
+<div id="map"></div>
+<details class="legend" id="legendbox"><summary>Key</summary><div id="legend"></div></details>
+<div id="load">Loading parks…</div>
+</section>
+<aside class="panel">
+<div class="card" id="whocard"></div>
+<div class="tally" id="tally"></div>
+<div class="card" id="card"><p class="hint">Click a park on the map or in the list to see its details and mark it.</p></div>
+<div class="filters">
+<label class="full">Search by name<input type="search" id="q" placeholder="e.g. Salazar, Hansen Dam"></label>
+<label>Size<select id="fsize"><option value="0">Any size</option><option value="2">2+ acres</option><option value="5">5+ acres</option><option value="10">10+ acres</option><option value="20">20+ acres</option><option value="50">50+ acres</option></select></label>
+<label>Latino share within 1 mile<select id="flat"><option value="0">Any</option><option value="25">25%+</option><option value="50">50%+</option><option value="70">70%+</option></select></label>
+<label>Run by<select id="fag"><option value="">Anyone</option><option value="county">LA County</option><option value="lacity">City of LA</option><option value="city">Other cities</option><option value="other">State, federal, other</option></select></label>
+<label>Status<select id="fst"><option value="">All</option><option value="none">Not marked yet</option><option value="yes">Worth it</option><option value="maybe">Maybe</option><option value="no">Skip</option><option value="split">Split</option><option value="sent">Sent to Advan</option><option value="mine">Not marked by me</option></select></label>
+<div class="full types" role="group" aria-label="Park type">
+<label><input type="checkbox" value="Local Park" checked> Local parks</label>
+<label><input type="checkbox" value="Regional Recreation Park" checked> Regional parks</label>
+<label><input type="checkbox" value="Regional Open Space"> Open space</label>
+</div>
+<label class="full">Sort list by<select id="fsort"><option value="lat">Latino share within 1 mile</option><option value="acres">Size</option><option value="votes">Most marks</option><option value="name">Name</option></select></label>
+</div>
+<div class="row"><h3 id="count">Parks</h3><button id="copy" type="button">Copy shortlist (CSV)</button></div>
+<div id="msg" role="status"></div>
+<textarea id="csvbox" readonly aria-label="Shortlist CSV"></textarea>
+<ul class="list" id="list"></ul>
+</aside>
+</main>
+<p class="foot">Parks: LA County Parks and Open Space (open-access local parks, regional parks and open space; pieces of one park merged). Acres are map acres. Residents within 1 mile: ACS 2018–2022 census tracts, split by area. Major roads: Census TIGER 2024. Marks and notes are saved to the team's Google Sheet and seen by everyone with the team code.</p>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script src="config.js"></script>
+<script>
+{
+const $ = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const LABEL = {none:'Not marked yet', yes:'Worth it', maybe:'Maybe', no:'Skip', split:'Split', sent:'Sent to Advan'};
+const ENDPOINT = (window.PARK_PICKER && window.PARK_PICKER.endpoint) || '';
+const S = {parks:[], byId:{}, votes:{}, names:{}, me:null, code:'', ready:false, sel:null, cardFor:null, layers:{}, dots:{}, saving:Promise.resolve()};
+const css = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
+const agencyGroup = p => p.level === 'County' ? 'county' : p.agency === 'Los Angeles, City of' ? 'lacity' : p.level === 'City' ? 'city' : 'other';
+const acresTxt = a => a >= 100 ? Math.round(a).toLocaleString() : a.toFixed(1);
+const store = {get(k) { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} }};
+
+function tallyFor(id) {
+  const t = {yes:0, maybe:0, no:0, list:[]};
+  for (const [who, v] of Object.entries(S.votes)) { const e = v[id]; if (!e) continue; const ok = ['yes','maybe','no'].includes(e.s); if (ok) t[e.s]++; if (ok || e.n) t.list.push([who, e]); }
+  return t;
+}
+function status(p) {
+  if (p.sent) return 'sent';
+  const t = tallyFor(p.id);
+  if (!(t.yes + t.maybe + t.no)) return 'none';
+  if (t.yes && t.yes === t.no && t.yes >= t.maybe) return 'split';
+  if (t.yes > t.maybe && t.yes > t.no) return 'yes';
+  if (t.no > t.maybe && t.no > t.yes) return 'no';
+  return 'maybe';
+}
+
+// ---------- filters, remembered in this browser
+const F = ['q','fsize','flat','fag','fst','fsort'];
+const saved = store.get('pp-filters');
+if (saved) { F.forEach(k => { if (saved[k] !== undefined) $('#' + k).value = saved[k]; }); if (saved.types) document.querySelectorAll('.types input').forEach(c => { c.checked = saved.types.includes(c.value); }); } else $('#fsize').value = '10';
+function filters() {
+  const f = {q:$('#q').value.trim().toLowerCase(), size:+$('#fsize').value, lat:+$('#flat').value, ag:$('#fag').value, st:$('#fst').value, sort:$('#fsort').value,
+    types:[...document.querySelectorAll('.types input:checked')].map(c => c.value)};
+  store.set('pp-filters', {...Object.fromEntries(F.map(k => [k, $('#' + k).value])), types:f.types});
+  return f;
+}
+function keep(p, f) {
+  if (p.sent && !f.q && (f.st === '' || f.st === 'sent')) return true;
+  if (f.q && !p.name.toLowerCase().includes(f.q)) return false;
+  if (p.acres < f.size || (f.lat && (p.lat ?? -1) < f.lat)) return false;
+  if (!f.types.includes(p.type) && !p.sent) return false;
+  if (f.ag && agencyGroup(p) !== f.ag) return false;
+  if (f.st === 'mine') return !p.sent && !(S.me && S.votes[S.me] && S.votes[S.me][p.id]);
+  if (f.st && status(p) !== f.st) return false;
+  return true;
+}
+
+// ---------- map: Esri light gray basemap, Latino neighborhoods, parks
+if (innerWidth > 600) $('#legendbox').open = true;
+const map = L.map('map', {preferCanvas:true, minZoom:8, maxZoom:17, zoomSnap:0.5}).fitBounds([[33.70,-118.95],[34.82,-117.65]]);
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(ESRI + 'World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxZoom:16, maxNativeZoom:16, attribution:'Tiles &copy; Esri &mdash; Esri, HERE, Garmin, &copy; OpenStreetMap contributors'}).addTo(map);
+map.createPane('labels').style.zIndex = 450;
+map.getPane('labels').style.pointerEvents = 'none';
+L.tileLayer(ESRI + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {pane:'labels', maxZoom:17, maxNativeZoom:16}).addTo(map);
+map.createPane('ctx').style.zIndex = 350;
+const parkLayer = L.layerGroup().addTo(map), dotLayer = L.layerGroup().addTo(map);
+$('#legend').innerHTML = ['none','yes','maybe','no','split','sent'].map(k => `<span><i style="background:${css(k)}"></i>${LABEL[k]}</span>`).join('') +
+  `<span><i style="background:${css('lat')};opacity:.5"></i>50%+ Latino neighborhoods</span>`;
+function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.3 : 0.65, opacity: 1}; }
+function dotStyle(p) { const on = S.sel === p.id; return {radius: on ? 7 : p.acres >= 50 ? 5 : 3.5, color: on ? '#111' : '#fff', weight: on ? 2 : 1, fillColor: css(status(p)), fillOpacity: 1}; }
+function restyle() { for (const p of S.parks) { S.layers[p.id].setStyle(styleFor(p)); S.dots[p.id].setStyle(dotStyle(p)); } if (S.sel && S.dots[S.sel]) S.dots[S.sel].bringToFront(); }
+function showByZoom() { const z = map.getZoom(); if (z >= 12.5 && map.hasLayer(dotLayer)) map.removeLayer(dotLayer); if (z < 12.5 && !map.hasLayer(dotLayer)) map.addLayer(dotLayer); }
+map.on('zoomend', showByZoom);
+
+// ---------- panel
+function drawTally() {
+  const c = {none:0, yes:0, maybe:0, no:0, split:0, sent:0};
+  S.parks.forEach(p => c[status(p)]++);
+  const mine = S.me && S.votes[S.me] ? Object.values(S.votes[S.me]).filter(e => e.s).length : 0;
+  $('#tally').innerHTML = ['yes','maybe','no','split','sent'].map(k => `<span class="chip"><span class="dot" style="background:${css(k)}"></span>${LABEL[k]} <b>${c[k]}</b></span>`).join('') +
+    (S.me ? `<span class="chip">Marked by me <b>${mine}</b></span>` : '');
+}
+function drawList() {
+  const f = filters(), shown = S.parks.filter(p => keep(p, f));
+  const key = {lat: p => -(p.lat ?? -1), acres: p => -p.acres, votes: p => { const t = tallyFor(p.id); return -(t.yes + t.maybe + t.no); }, name: p => p.name.toLowerCase()}[f.sort];
+  shown.sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : b.acres - a.acres; });
+  const vis = new Set(shown.map(p => p.id));
+  for (const p of S.parks) {
+    const on = vis.has(p.id);
+    if (on !== parkLayer.hasLayer(S.layers[p.id])) { if (on) { parkLayer.addLayer(S.layers[p.id]); dotLayer.addLayer(S.dots[p.id]); } else { parkLayer.removeLayer(S.layers[p.id]); dotLayer.removeLayer(S.dots[p.id]); } }
+  }
+  $('#count').textContent = shown.length > 200 ? `Showing 200 of ${shown.length.toLocaleString()} parks` : `${shown.length.toLocaleString()} parks`;
+  $('#list').innerHTML = shown.slice(0, 200).map(p => `<li><button type="button" data-id="${esc(p.id)}"><span class="dot" style="background:${css(status(p))}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${acresTxt(p.acres)} ac · ${p.lat ?? '–'}% Latino</span></button></li>`).join('');
+}
+function drawWho() {
+  const box = $('#whocard');
+  if (!ENDPOINT) { box.innerHTML = '<p class="hint">Marking isn’t connected yet. The map and filters work.</p>'; return; }
+  if (S.me && S.ready) {
+    box.innerHTML = `<div id="who"><span>Marking as <b></b></span><button type="button" id="signout">Change</button></div>`;
+    box.querySelector('b').textContent = S.names[S.me] || S.me;
+    return;
+  }
+  const who = store.get('pp-who') || {};
+  box.innerHTML = `<form id="signin"><label>Your name<input type="text" id="wname" autocomplete="name" required maxlength="60"></label>
+    <label>Team code<input type="password" id="wcode" required></label><button class="primary" type="submit">Start marking</button></form><p class="hint" id="whomsg">Your name shows next to your marks.</p>`;
+  $('#wname').value = who.name || '';
+}
+function drawCard() {
+  const p = S.byId[S.sel], card = $('#card');
+  const old = $('#note'), draft = old && S.cardFor === S.sel ? old.value : null, focused = old && document.activeElement === old;
+  S.cardFor = S.sel;
+  if (!p) { card.innerHTML = '<p class="hint">Click a park on the map or in the list to see its details and mark it.</p>'; return; }
+  const t = tallyFor(p.id), mine = S.me && S.votes[S.me] ? S.votes[S.me][p.id] : null, can = !!(S.me && S.ready);
+  const amen = Object.entries(p.amen || {}).map(([k, v]) => `${v} ${esc(k)}${v > 1 ? 's' : ''}`).join(', ');
+  card.innerHTML = `<h2></h2><p class="sub"></p><ul class="facts">
+    <li><b>${acresTxt(p.acres)}</b> acres</li>
+    <li><b>${p.pop.toLocaleString()}</b> residents within 1 mile${p.lat != null ? `, <b>${p.lat}%</b> Latino` : ''}</li>
+    ${p.roads ? `<li>Major road inside: ${esc(p.roads)}</li>` : ''}${amen ? `<li>${amen}</li>` : ''}</ul>
+    ${p.acres < 5 ? '<p class="flag">Small park: phone counts here may be too thin to use.</p>' : ''}
+    ${p.roads ? '<p class="flag">A road runs through it: cut it out of the boundary before sending, so drivers aren’t counted.</p>' : ''}
+    ${p.sent ? '<p class="flag" style="border-color:var(--sent)">Already sent to Advan on 12/8 with our boundary (Whittier Narrows is the sample park).</p>' : `
+    <div class="votebar" role="group" aria-label="My mark">${['yes','maybe','no'].map(k => `<button type="button" class="v-${k}" data-v="${k}" aria-pressed="${!!(mine && mine.s === k)}" ${can ? '' : 'disabled'}>${LABEL[k]}</button>`).join('')}</div>
+    <label for="note">My note</label><textarea id="note" rows="2" maxlength="500" ${can ? '' : 'disabled'} placeholder="Why, or what to check"></textarea>
+    <button type="button" id="savenote" ${can ? '' : 'disabled'}>Save note</button>
+    ${can ? '' : '<p class="hint">Enter your name and the team code above to mark parks.</p>'}`}
+    <ul class="others"></ul>`;
+  card.querySelector('h2').textContent = p.name;
+  card.querySelector('.sub').textContent = `${p.agency} · ${p.type}`;
+  const note = card.querySelector('#note');
+  if (note) { note.value = draft !== null ? draft : mine ? mine.n || '' : ''; if (focused) { note.focus(); note.setSelectionRange(note.value.length, note.value.length); } }
+  const others = card.querySelector('.others');
+  t.list.sort((a, b) => b[1].t - a[1].t).forEach(([who, e]) => {
+    const li = document.createElement('li'), b = document.createElement('b');
+    b.textContent = (who === S.me ? 'Me' : S.names[who] || who) + ': ';
+    li.append(b, LABEL[e.s] || 'Note', e.t ? ' · ' + new Date(e.t).toLocaleDateString() : '');
+    if (e.n) { const q = document.createElement('q'); q.textContent = e.n; li.append(q); }
+    others.append(li);
+  });
+}
+function select(id, fly) { S.sel = id; restyle(); drawCard(); if (fly && S.layers[id]) map.flyToBounds(S.layers[id].getBounds(), {maxZoom:15, duration:0.6}); }
+function refresh() { if (!S.parks.length) return; restyle(); drawTally(); drawList(); drawCard(); drawWho(); }
+
+// ---------- the team's Google Sheet (Apps Script web app)
+async function call(body) {
+  const r = body ? await fetch(ENDPOINT, {method:'POST', body:JSON.stringify(body)})
+                 : await fetch(ENDPOINT + '?code=' + encodeURIComponent(S.code));
+  const j = await r.json();
+  if (!j.ok) throw new Error(j.error || 'Request failed');
+  const v = {}, names = {};
+  for (const row of j.votes) {
+    const who = String(row.voter).trim().toLowerCase(); if (!who) continue;
+    names[who] = String(row.voter).trim();
+    (v[who] = v[who] || {})[String(row.park)] = {s: row.s, n: row.n, t: +row.t || 0};
+  }
+  S.votes = v; S.names = {...S.names, ...names}; S.ready = true;
+  return j;
+}
+async function pull() {
+  if (!ENDPOINT || !S.code || document.hidden) return;
+  try { await call(); refresh(); } catch (e) { $('#msg').textContent = 'Could not load marks: ' + e.message; }
+}
+function save(id, change) {
+  S.saving = S.saving.then(async () => {
+    const p = S.byId[id], cur = {...((S.votes[S.me] || {})[id] || {})}, next = {...cur, ...change, t: Date.now()};
+    (S.votes[S.me] = S.votes[S.me] || {})[id] = next; refresh();
+    try { await call({code:S.code, action:'vote', park:id, name:p.name, voter:S.names[S.me] || S.me, mark:next.s || '', note:next.n || ''}); refresh(); $('#msg').textContent = 'Saved.'; }
+    catch (e) { $('#msg').textContent = 'Could not save: ' + e.message; }
+  });
+}
+$('#whocard').addEventListener('submit', async e => {
+  e.preventDefault();
+  const name = $('#wname').value.trim(), code = $('#wcode').value;
+  if (!name || !code) return;
+  $('#whomsg').textContent = 'Checking…';
+  S.code = code; S.me = name.toLowerCase(); S.names[S.me] = name;
+  try { await call(); store.set('pp-who', {name, code}); refresh(); }
+  catch (err) { S.me = null; S.code = ''; S.ready = false; $('#whomsg').textContent = err.message === 'Wrong team code' ? 'That team code didn’t work.' : 'Could not reach the sheet: ' + err.message; }
+});
+$('#whocard').addEventListener('click', e => { if (e.target.id === 'signout') { const w = store.get('pp-who') || {}; store.set('pp-who', {name: w.name}); S.me = null; S.code = ''; S.ready = false; refresh(); } });
+$('#card').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !S.sel || !S.me) return;
+  if (b.dataset.v) { const mine = (S.votes[S.me] || {})[S.sel]; save(S.sel, {s: mine && mine.s === b.dataset.v ? '' : b.dataset.v}); }
+  if (b.id === 'savenote') save(S.sel, {n: $('#note').value.trim().slice(0, 500)});
+});
+$('#list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, true); });
+F.forEach(k => $('#' + k).addEventListener(k === 'q' ? 'input' : 'change', drawList));
+document.querySelectorAll('.types input').forEach(c => c.addEventListener('change', drawList));
+
+$('#copy').addEventListener('click', async () => {
+  const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
+  const rows = [['park_id','name','agency','type','acres','residents_1mi','latino_pct_1mi','status','worth_it','maybe','skip','notes','major_roads_inside']];
+  S.parks.filter(p => ['yes','maybe','split','sent'].includes(status(p))).forEach(p => {
+    const t = tallyFor(p.id);
+    rows.push([p.id, p.name, p.agency, p.type, p.acres, p.pop, p.lat ?? '', LABEL[status(p)], t.yes, t.maybe, t.no,
+      t.list.filter(x => x[1].n).map(x => (S.names[x[0]] || x[0]) + ': ' + x[1].n).join(' | '), p.roads]);
+  });
+  const csv = rows.map(r => r.map(q).join(',')).join('\n');
+  try { await navigator.clipboard.writeText(csv); $('#msg').textContent = `Copied ${rows.length - 1} parks. Paste into a sheet.`; $('#csvbox').style.display = 'none'; }
+  catch (e) { const box = $('#csvbox'); box.value = csv; box.style.display = 'block'; box.select(); $('#msg').textContent = 'Copy from the box below.'; }
+});
+
+// ---------- load data with progress, then marks; check for others' marks every 20 seconds
+async function getJSON(url, label) {
+  const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
+  const rd = r.body.getReader(), parts = []; let got = 0;
+  for (;;) { const {done, value} = await rd.read(); if (done) break; parts.push(value); got += value.length; $('#load').textContent = `Loading ${label}… ${(got / 1e6).toFixed(1)} MB`; }
+  return JSON.parse(new TextDecoder().decode(await new Blob(parts).arrayBuffer()));
+}
+(async () => {
+  drawWho();
+  try {
+    const ctx = await getJSON('context.json', 'map');
+    L.geoJSON(ctx.latino, {pane:'ctx', interactive:false, style:{stroke:false, fillColor:css('lat'), fillOpacity:0.22}}).addTo(map);
+    L.geoJSON(ctx.county, {pane:'ctx', interactive:false, style:{color:'#7d8a94', weight:1.2, fill:false}}).addTo(map);
+    const feats = await getJSON('parks.json', 'parks');
+    for (const f of feats) {
+      const p = f.properties; S.parks.push(p); S.byId[p.id] = p;
+      S.layers[p.id] = L.geoJSON(f, {style: () => styleFor(p)}).on('click', () => select(p.id, false));
+      S.dots[p.id] = L.circleMarker(p.pt, dotStyle(p)).on('click', () => select(p.id, true));
+    }
+    $('#load').remove(); showByZoom(); refresh();
+  } catch (e) { $('#load').textContent = 'Could not load the park data. Reload the page to try again.'; return; }
+  const who = store.get('pp-who');
+  if (ENDPOINT && who && who.name && who.code) { S.code = who.code; S.me = who.name.toLowerCase(); S.names[S.me] = who.name; await pull(); if (!S.ready) { S.me = null; S.code = ''; } refresh(); }
+  setInterval(pull, 20000);
+  document.addEventListener('visibilitychange', pull);
+})();
+}
+</script>
+</body>
+</html>
