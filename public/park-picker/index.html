@@ -23,14 +23,30 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-u
 .mapbox{position:relative;border-right:1px solid var(--line)}
 #map{position:absolute;inset:0;background:#e8ecef}
 .leaflet-container{font:inherit}
-.legend{position:absolute;left:10px;bottom:24px;z-index:500;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 10px;font-size:13px}
-.legend summary{cursor:pointer;font-weight:600;min-height:28px;line-height:28px}#legend{display:grid;gap:3px;padding-bottom:4px}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:6px;vertical-align:-1px}
+.legend{position:absolute;left:10px;bottom:24px;z-index:500;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 8px;font-size:13px;max-width:calc(100% - 20px)}
+.legend summary{cursor:pointer;font-weight:600;min-height:28px;line-height:28px;padding:0 4px}
+#legend{display:grid;gap:1px;padding-bottom:2px}
+/* Key rows and tally pills are toggles: filled swatch = shown, hollow + struck through = hidden. */
+.lg{display:flex;align-items:center;gap:2px}
+.lg .t{all:unset;box-sizing:border-box;flex:1;display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;min-height:30px;padding:2px 6px;border-radius:6px;cursor:pointer}
+@media(hover:hover){.lg .t:hover,.chip:hover{background:#eef2f5}}
+.sw{width:12px;height:12px;border-radius:3px;border:2px solid var(--c);background:var(--c);display:inline-block;flex:none}
+[aria-pressed=false] .sw{background:transparent}
+[aria-pressed=false] .lb{color:var(--mute);text-decoration:line-through}
+.lg .n{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;font-weight:400;padding-left:8px}
+button.only,button.all{min-height:30px;padding:2px 6px;font-size:12px;border:0;background:none;color:var(--none);text-decoration:underline}
+button.only{width:3.2em}
+.lg-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding:2px 0 0 6px;margin-top:3px}
+.lg .t:focus-visible,.chip:focus-visible{outline:3px solid #ffb81c;outline-offset:1px}
 #load{position:absolute;inset:0;display:grid;place-items:center;z-index:600;background:#e8ecef;color:var(--mute)}
 .panel{overflow-y:auto;padding:14px 16px 24px}
-.tally{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px}
-.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap}
-.chip b{font-weight:600}.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.tally{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:12px;align-items:center}
+.chip{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--line);background:var(--card);border-radius:999px;padding:3px 10px;font-size:13px;white-space:nowrap;min-height:34px}
+.chip b{font-weight:600}.chip .sw{border-radius:50%}
+.dot{width:10px;height:10px;border-radius:50%;display:inline-block;flex:none}
+.check{display:flex;align-items:center;gap:8px;color:var(--ink);font-size:14px;align-self:end;min-height:40px}
+.check input{width:18px;height:18px}
+#who small{display:block;color:var(--mute);font-size:12px}
 .filters{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
 label{font-size:12px;color:var(--mute);display:grid;gap:2px}
 .full{grid-column:1/-1}
@@ -69,13 +85,14 @@ button:disabled{opacity:.5;cursor:not-allowed}
 #csvbox{display:none;width:100%;height:120px;margin-top:6px;font-size:12px}
 .foot{font-size:12px;color:var(--mute);padding:10px max(3vw,16px);border-top:1px solid var(--line);margin:0}
 @media(min-width:901px){body{height:100vh;display:flex;flex-direction:column}.wrap{flex:1;min-height:0}}
+@media(max-width:600px){.legend{top:10px;right:10px;left:auto;bottom:auto}}
 @media(max-width:900px){.wrap{grid-template-columns:1fr}.mapbox{height:62vh;border-right:0;border-bottom:1px solid var(--line)}.panel{overflow:visible}}
 </style>
 </head>
 <body>
 <header class="top">
 <h1>Which parks should we ask for data on?</h1>
-<p>Click a park, mark it Worth it, Maybe or Skip, and add a note. Everyone on the team sees the same marks. Navy parks are the six already sent to Advan. Orange shading shows 50%+ Latino neighborhoods.</p>
+<p>Click a park, mark it Worth it, Maybe or Skip, and add a note. Everyone on the team sees the same marks. Click a color in the key, or a count above the list, to show or hide those parks. Navy parks are the six already sent to Advan. Orange shading shows 50%+ Latino neighborhoods.</p>
 </header>
 <main class="wrap">
 <section class="mapbox" aria-label="Map of candidate parks">
@@ -92,7 +109,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 <label>Size<select id="fsize"><option value="0">Any size</option><option value="2">2+ acres</option><option value="5">5+ acres</option><option value="10">10+ acres</option><option value="20">20+ acres</option><option value="50">50+ acres</option></select></label>
 <label>Latino share within 1 mile<select id="flat"><option value="0">Any</option><option value="25">25%+</option><option value="50">50%+</option><option value="70">70%+</option></select></label>
 <label>Run by<select id="fag"><option value="">Anyone</option><option value="county">LA County</option><option value="lacity">City of LA</option><option value="city">Other cities</option><option value="other">State, federal, other</option></select></label>
-<label>Status<select id="fst"><option value="">All</option><option value="none">Not marked yet</option><option value="yes">Worth it</option><option value="maybe">Maybe</option><option value="no">Skip</option><option value="split">Split</option><option value="sent">Sent to Advan</option><option value="mine">Not marked by me</option></select></label>
+<label class="check"><input type="checkbox" id="fmine"> Hide parks I’ve marked</label>
 <div class="full types" role="group" aria-label="Park type">
 <label><input type="checkbox" value="Local Park" checked> Local parks</label>
 <label><input type="checkbox" value="Regional Recreation Park" checked> Regional parks</label>
@@ -115,7 +132,7 @@ const $ = s => document.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const LABEL = {none:'Not marked yet', yes:'Worth it', maybe:'Maybe', no:'Skip', split:'Split', sent:'Sent to Advan'};
 const ENDPOINT = (window.PARK_PICKER && window.PARK_PICKER.endpoint) || '';
-const S = {parks:[], byId:{}, votes:{}, names:{}, me:null, code:'', ready:false, sel:null, cardFor:null, layers:{}, dots:{}, saving:Promise.resolve()};
+const S = {parks:[], byId:{}, votes:{}, names:{}, me:null, code:'', ready:false, sel:null, cardFor:null, layers:{}, dots:{}, saving:Promise.resolve(), gen:0, busy:0, synced:0};
 const css = n => getComputedStyle(document.documentElement).getPropertyValue('--' + n).trim();
 const agencyGroup = p => p.level === 'County' ? 'county' : p.agency === 'Los Angeles, City of' ? 'lacity' : p.level === 'City' ? 'city' : 'other';
 const acresTxt = a => a >= 100 ? Math.round(a).toLocaleString() : a.toFixed(1);
@@ -137,23 +154,27 @@ function status(p) {
 }
 
 // ---------- filters, remembered in this browser
-const F = ['q','fsize','flat','fag','fst','fsort'];
+// Which marks are shown is set by the key and the pills above the list (S.on); they stay in step.
+const KEYS = ['none','yes','maybe','no','split','sent'];
+const F = ['q','fsize','flat','fag','fsort'];
 const saved = store.get('pp-filters');
-if (saved) { F.forEach(k => { if (saved[k] !== undefined) $('#' + k).value = saved[k]; }); if (saved.types) document.querySelectorAll('.types input').forEach(c => { c.checked = saved.types.includes(c.value); }); } else $('#fsize').value = '10';
+if (saved) { F.forEach(k => { if (saved[k] !== undefined) $('#' + k).value = saved[k]; }); if (saved.types) document.querySelectorAll('.types input').forEach(c => { c.checked = saved.types.includes(c.value); }); $('#fmine').checked = !!saved.mine; } else $('#fsize').value = '10';
+S.on = new Set(saved && Array.isArray(saved.on) ? saved.on.filter(k => KEYS.includes(k)) : KEYS);
+S.shade = !(saved && saved.shade === false);
 function filters() {
-  const f = {q:$('#q').value.trim().toLowerCase(), size:+$('#fsize').value, lat:+$('#flat').value, ag:$('#fag').value, st:$('#fst').value, sort:$('#fsort').value,
-    types:[...document.querySelectorAll('.types input:checked')].map(c => c.value)};
-  store.set('pp-filters', {...Object.fromEntries(F.map(k => [k, $('#' + k).value])), types:f.types});
+  const f = {q:$('#q').value.trim().toLowerCase(), size:+$('#fsize').value, lat:+$('#flat').value, ag:$('#fag').value, sort:$('#fsort').value,
+    mine:$('#fmine').checked, types:[...document.querySelectorAll('.types input:checked')].map(c => c.value)};
+  store.set('pp-filters', {...Object.fromEntries(F.map(k => [k, $('#' + k).value])), types:f.types, mine:f.mine, on:[...S.on], shade:S.shade});
   return f;
 }
+// Every filter but the mark toggles. The six parks sent to Advan only answer to the search box.
 function keep(p, f) {
-  if (p.sent && !f.q && (f.st === '' || f.st === 'sent')) return true;
   if (f.q && !p.name.toLowerCase().includes(f.q)) return false;
+  if (p.sent) return true;
   if (p.acres < f.size || (f.lat && (p.lat ?? -1) < f.lat)) return false;
-  if (!f.types.includes(p.type) && !p.sent) return false;
+  if (!f.types.includes(p.type)) return false;
   if (f.ag && agencyGroup(p) !== f.ag) return false;
-  if (f.st === 'mine') return !p.sent && !(S.me && S.votes[S.me] && S.votes[S.me][p.id]);
-  if (f.st && status(p) !== f.st) return false;
+  if (f.mine && S.me && S.votes[S.me] && S.votes[S.me][p.id]) return false;
   return true;
 }
 
@@ -167,8 +188,34 @@ map.getPane('labels').style.pointerEvents = 'none';
 L.tileLayer(ESRI + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {pane:'labels', maxZoom:17, maxNativeZoom:16}).addTo(map);
 map.createPane('ctx').style.zIndex = 350;
 const parkLayer = L.layerGroup().addTo(map), dotLayer = L.layerGroup().addTo(map);
-$('#legend').innerHTML = ['none','yes','maybe','no','split','sent'].map(k => `<span><i style="background:${css(k)}"></i>${LABEL[k]}</span>`).join('') +
-  `<span><i style="background:${css('lat')};opacity:.5"></i>50%+ Latino neighborhoods</span>`;
+const toggle = (k, cls) => `<button type="button" class="${cls}" data-k="${k}" aria-pressed="true" style="--c:${css(k)}"><span class="sw"></span><span class="lb">${LABEL[k]}</span><b class="n"></b></button>`;
+$('#legend').innerHTML = KEYS.map(k => `<div class="lg">${toggle(k, 't')}<button type="button" class="only" data-only="${k}" aria-label="Show only ${LABEL[k]}">only</button></div>`).join('') +
+  `<div class="lg"><button type="button" class="t" data-k="lat" aria-pressed="true" style="--c:${css('lat')}"><span class="sw" style="opacity:.55"></span><span class="lb">50%+ Latino neighborhoods</span><b></b></button></div>` +
+  `<div class="lg-foot"><span>Click to show or hide</span><button type="button" class="all">Show all</button></div>`;
+$('#tally').innerHTML = KEYS.map(k => toggle(k, 'chip')).join('') + '<button type="button" class="all" hidden>Show all</button>';
+function setShade() { if (S.latLayer) { if (S.shade) S.latLayer.addTo(map); else map.removeLayer(S.latLayer); } }
+function onToggle(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  const k = b.dataset.k;
+  if (k === 'lat') { S.shade = !S.shade; setShade(); }
+  else if (k) { if (S.on.has(k)) S.on.delete(k); else S.on.add(k); }
+  else if (b.dataset.only) S.on = new Set([b.dataset.only]);
+  else if (b.classList.contains('all')) S.on = new Set(KEYS);
+  else return;
+  drawList();
+}
+$('#legend').addEventListener('click', onToggle);
+$('#tally').addEventListener('click', onToggle);
+function drawToggles(c) {
+  document.querySelectorAll('#legend [data-k], #tally [data-k]').forEach(b => {
+    const k = b.dataset.k;
+    b.setAttribute('aria-pressed', k === 'lat' ? S.shade : S.on.has(k));
+    if (k !== 'lat') b.querySelector('.n').textContent = (c[k] || 0).toLocaleString();
+  });
+  const all = S.on.size === KEYS.length;
+  $('#legend .all').disabled = all;
+  $('#tally .all').hidden = all;
+}
 function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.3 : 0.65, opacity: 1}; }
 function dotStyle(p) { const on = S.sel === p.id; return {radius: on ? 7 : p.acres >= 50 ? 5 : 3.5, color: on ? '#111' : '#fff', weight: on ? 2 : 1, fillColor: css(status(p)), fillOpacity: 1}; }
 function restyle() { for (const p of S.parks) { S.layers[p.id].setStyle(styleFor(p)); S.dots[p.id].setStyle(dotStyle(p)); } if (S.sel && S.dots[S.sel]) S.dots[S.sel].bringToFront(); }
@@ -176,15 +223,12 @@ function showByZoom() { const z = map.getZoom(); if (z >= 12.5 && map.hasLayer(d
 map.on('zoomend', showByZoom);
 
 // ---------- panel
-function drawTally() {
-  const c = {none:0, yes:0, maybe:0, no:0, split:0, sent:0};
-  S.parks.forEach(p => c[status(p)]++);
-  const mine = S.me && S.votes[S.me] ? Object.values(S.votes[S.me]).filter(e => e.s).length : 0;
-  $('#tally').innerHTML = ['yes','maybe','no','split','sent'].map(k => `<span class="chip"><span class="dot" style="background:${css(k)}"></span>${LABEL[k]} <b>${c[k]}</b></span>`).join('') +
-    (S.me ? `<span class="chip">Marked by me <b>${mine}</b></span>` : '');
-}
 function drawList() {
-  const f = filters(), shown = S.parks.filter(p => keep(p, f));
+  const f = filters(), st = {}, c = {};
+  const base = S.parks.filter(p => keep(p, f));
+  base.forEach(p => { st[p.id] = status(p); c[st[p.id]] = (c[st[p.id]] || 0) + 1; });
+  const shown = base.filter(p => S.on.has(st[p.id]));
+  drawToggles(c);
   const key = {lat: p => -(p.lat ?? -1), acres: p => -p.acres, votes: p => { const t = tallyFor(p.id); return -(t.yes + t.maybe + t.no); }, name: p => p.name.toLowerCase()}[f.sort];
   shown.sort((a, b) => { const x = key(a), y = key(b); return x < y ? -1 : x > y ? 1 : b.acres - a.acres; });
   const vis = new Set(shown.map(p => p.id));
@@ -192,17 +236,22 @@ function drawList() {
     const on = vis.has(p.id);
     if (on !== parkLayer.hasLayer(S.layers[p.id])) { if (on) { parkLayer.addLayer(S.layers[p.id]); dotLayer.addLayer(S.dots[p.id]); } else { parkLayer.removeLayer(S.layers[p.id]); dotLayer.removeLayer(S.dots[p.id]); } }
   }
-  $('#count').textContent = shown.length > 200 ? `Showing 200 of ${shown.length.toLocaleString()} parks` : `${shown.length.toLocaleString()} parks`;
+  $('#count').textContent = !S.on.size ? 'No marks turned on: click one in the key' : shown.length > 200 ? `Showing 200 of ${shown.length.toLocaleString()} parks` : `${shown.length.toLocaleString()} park${shown.length === 1 ? '' : 's'}`;
   $('#list').innerHTML = shown.slice(0, 200).map(p => `<li><button type="button" data-id="${esc(p.id)}"><span class="dot" style="background:${css(status(p))}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${acresTxt(p.acres)} ac · ${p.lat ?? '–'}% Latino</span></button></li>`).join('');
 }
 function drawWho() {
   const box = $('#whocard');
+  const can = !!(S.me && S.ready);
+  $('#fmine').disabled = !can;
   if (!ENDPOINT) { box.innerHTML = '<p class="hint">Marking isn’t connected yet. The map and filters work.</p>'; return; }
-  if (S.me && S.ready) {
-    box.innerHTML = `<div id="who"><span>Marking as <b></b></span><button type="button" id="signout">Change</button></div>`;
+  if (can) {      // update in place so a focused button keeps focus through the 10-second refresh
+    if (!$('#who')) box.innerHTML = `<div id="who"><span>Marking as <b></b><small id="synced"></small></span><button type="button" id="signout">Change</button></div>`;
     box.querySelector('b').textContent = S.names[S.me] || S.me;
+    const n = Object.values(S.votes[S.me] || {}).filter(e => e.s).length;
+    $('#synced').textContent = `${n} marked by me · live, updated ${new Date(S.synced).toLocaleTimeString([], {hour:'numeric', minute:'2-digit', second:'2-digit'})}`;
     return;
   }
+  if ($('#signin')) return;       // keep what someone is typing
   const who = store.get('pp-who') || {};
   box.innerHTML = `<form id="signin"><label>Your name<input type="text" id="wname" autocomplete="name" required maxlength="60"></label>
     <label>Team code<input type="password" id="wcode" required></label><button class="primary" type="submit">Start marking</button></form><p class="hint" id="whomsg">Your name shows next to your marks.</p>`;
@@ -241,33 +290,55 @@ function drawCard() {
   });
 }
 function select(id, fly) { S.sel = id; restyle(); drawCard(); if (fly && S.layers[id]) map.flyToBounds(S.layers[id].getBounds(), {maxZoom:15, duration:0.6}); }
-function refresh() { if (!S.parks.length) return; restyle(); drawTally(); drawList(); drawCard(); drawWho(); }
+function refresh() { if (!S.parks.length) return; restyle(); drawList(); drawCard(); drawWho(); }
 
 // ---------- the team's Google Sheet (Apps Script web app)
 async function call(body) {
   const r = body ? await fetch(ENDPOINT, {method:'POST', body:JSON.stringify(body)})
                  : await fetch(ENDPOINT + '?code=' + encodeURIComponent(S.code));
-  const j = await r.json();
+  let j; try { j = await r.json(); } catch (e) { throw new Error('the sheet is busy'); }
   if (!j.ok) throw new Error(j.error || 'Request failed');
+  return j.votes;
+}
+function apply(rows) {
   const v = {}, names = {};
-  for (const row of j.votes) {
+  for (const row of rows) {
     const who = String(row.voter).trim().toLowerCase(); if (!who) continue;
     names[who] = String(row.voter).trim();
     (v[who] = v[who] || {})[String(row.park)] = {s: row.s, n: row.n, t: +row.t || 0};
   }
-  S.votes = v; S.names = {...S.names, ...names}; S.ready = true;
-  return j;
+  S.votes = v; S.names = {...S.names, ...names}; S.ready = true; S.synced = Date.now();
 }
+const WRONG = 'Wrong team code';
+function signOut(why) {
+  const w = store.get('pp-who') || {}; store.set('pp-who', {name: w.name});
+  S.me = null; S.code = ''; S.ready = false; refresh();
+  if (why && $('#whomsg')) $('#whomsg').textContent = why;
+}
+const CHANGED = 'The team code changed. Enter the new one.';
+// Marks from a check that started before a save are stale: S.gen moves on every save, and those results are dropped.
 async function pull() {
-  if (!ENDPOINT || !S.code || document.hidden) return;
-  try { await call(); refresh(); } catch (e) { $('#msg').textContent = 'Could not load marks: ' + e.message; }
+  if (!ENDPOINT || !S.ready || document.hidden || S.busy) return;
+  const g = S.gen;
+  try { const rows = await call(); if (g !== S.gen || S.busy || !S.ready) return; apply(rows); refresh(); }
+  catch (e) { if (e.message === WRONG) signOut(CHANGED); else $('#msg').textContent = 'Could not load marks: ' + e.message; }
 }
+// Saves show at once, go out one at a time, and retry once if the sheet is busy (a repeat save is harmless).
 function save(id, change) {
+  const p = S.byId[id], cur = {...((S.votes[S.me] || {})[id] || {})}, next = {...cur, ...change, t: Date.now()};
+  (S.votes[S.me] = S.votes[S.me] || {})[id] = next;
+  const body = {code:S.code, action:'vote', park:id, name:p.name, voter:S.names[S.me] || S.me, mark:next.s || '', note:next.n || ''};
+  S.gen++; S.busy++; refresh(); $('#msg').textContent = 'Saving…';
   S.saving = S.saving.then(async () => {
-    const p = S.byId[id], cur = {...((S.votes[S.me] || {})[id] || {})}, next = {...cur, ...change, t: Date.now()};
-    (S.votes[S.me] = S.votes[S.me] || {})[id] = next; refresh();
-    try { await call({code:S.code, action:'vote', park:id, name:p.name, voter:S.names[S.me] || S.me, mark:next.s || '', note:next.n || ''}); refresh(); $('#msg').textContent = 'Saved.'; }
-    catch (e) { $('#msg').textContent = 'Could not save: ' + e.message; }
+    try {
+      let rows;
+      try { rows = await call(body); }
+      catch (e) { if (e.message === WRONG) throw e; await new Promise(r => setTimeout(r, 1500)); rows = await call(body); }
+      if (S.busy === 1) { S.gen++; apply(rows); refresh(); }
+      $('#msg').textContent = 'Saved.';
+    } catch (e) {
+      if (e.message === WRONG) signOut(CHANGED); else $('#msg').textContent = 'Could not save: ' + e.message + '. Try again.';
+    } finally { S.busy--; }
   });
 }
 $('#whocard').addEventListener('submit', async e => {
@@ -276,10 +347,10 @@ $('#whocard').addEventListener('submit', async e => {
   if (!name || !code) return;
   $('#whomsg').textContent = 'Checking…';
   S.code = code; S.me = name.toLowerCase(); S.names[S.me] = name;
-  try { await call(); store.set('pp-who', {name, code}); refresh(); }
-  catch (err) { S.me = null; S.code = ''; S.ready = false; $('#whomsg').textContent = err.message === 'Wrong team code' ? 'That team code didn’t work.' : 'Could not reach the sheet: ' + err.message; }
+  try { apply(await call()); store.set('pp-who', {name, code}); refresh(); }
+  catch (err) { S.me = null; S.code = ''; S.ready = false; $('#whomsg').textContent = err.message === WRONG ? 'That team code didn’t work.' : 'Could not reach the sheet: ' + err.message; }
 });
-$('#whocard').addEventListener('click', e => { if (e.target.id === 'signout') { const w = store.get('pp-who') || {}; store.set('pp-who', {name: w.name}); S.me = null; S.code = ''; S.ready = false; refresh(); } });
+$('#whocard').addEventListener('click', e => { if (e.target.id === 'signout') signOut(); });
 $('#card').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b || !S.sel || !S.me) return;
   if (b.dataset.v) { const mine = (S.votes[S.me] || {})[S.sel]; save(S.sel, {s: mine && mine.s === b.dataset.v ? '' : b.dataset.v}); }
@@ -287,7 +358,7 @@ $('#card').addEventListener('click', e => {
 });
 $('#list').addEventListener('click', e => { const b = e.target.closest('button[data-id]'); if (b) select(b.dataset.id, true); });
 F.forEach(k => $('#' + k).addEventListener(k === 'q' ? 'input' : 'change', drawList));
-document.querySelectorAll('.types input').forEach(c => c.addEventListener('change', drawList));
+document.querySelectorAll('.types input, #fmine').forEach(c => c.addEventListener('change', drawList));
 
 $('#copy').addEventListener('click', async () => {
   const q = s => `"${String(s ?? '').replace(/"/g, '""')}"`;
@@ -302,7 +373,7 @@ $('#copy').addEventListener('click', async () => {
   catch (e) { const box = $('#csvbox'); box.value = csv; box.style.display = 'block'; box.select(); $('#msg').textContent = 'Copy from the box below.'; }
 });
 
-// ---------- load data with progress, then marks; check for others' marks every 20 seconds
+// ---------- load data with progress, then marks; check for others' marks every 10 seconds
 async function getJSON(url, label) {
   const r = await fetch(url); if (!r.ok) throw new Error(url + ' ' + r.status);
   const rd = r.body.getReader(), parts = []; let got = 0;
@@ -313,7 +384,7 @@ async function getJSON(url, label) {
   drawWho();
   try {
     const ctx = await getJSON('context.json', 'map');
-    L.geoJSON(ctx.latino, {pane:'ctx', interactive:false, style:{stroke:false, fillColor:css('lat'), fillOpacity:0.22}}).addTo(map);
+    S.latLayer = L.geoJSON(ctx.latino, {pane:'ctx', interactive:false, style:{stroke:false, fillColor:css('lat'), fillOpacity:0.22}}); setShade();
     L.geoJSON(ctx.county, {pane:'ctx', interactive:false, style:{color:'#7d8a94', weight:1.2, fill:false}}).addTo(map);
     const feats = await getJSON('parks.json', 'parks');
     for (const f of feats) {
@@ -324,8 +395,12 @@ async function getJSON(url, label) {
     $('#load').remove(); showByZoom(); refresh();
   } catch (e) { $('#load').textContent = 'Could not load the park data. Reload the page to try again.'; return; }
   const who = store.get('pp-who');
-  if (ENDPOINT && who && who.name && who.code) { S.code = who.code; S.me = who.name.toLowerCase(); S.names[S.me] = who.name; await pull(); if (!S.ready) { S.me = null; S.code = ''; } refresh(); }
-  setInterval(pull, 20000);
+  if (ENDPOINT && who && who.name && who.code) {
+    S.code = who.code; S.me = who.name.toLowerCase(); S.names[S.me] = who.name;
+    try { apply(await call()); refresh(); }
+    catch (e) { if (e.message === WRONG) signOut(CHANGED); else { S.me = null; S.code = ''; refresh(); $('#msg').textContent = 'Could not reach the sheet: ' + e.message; } }
+  }
+  setInterval(pull, 10000);      // every 10 seconds while the tab is open, so a live meeting stays in step
   document.addEventListener('visibilitychange', pull);
 })();
 }
