@@ -34,9 +34,14 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-u
 [aria-pressed=false] .sw{background:transparent}
 [aria-pressed=false] .lb{color:var(--mute);text-decoration:line-through}
 .lg .n{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;font-weight:400;padding-left:8px}
-button.only,button.all{min-height:30px;padding:2px 6px;font-size:12px;border:0;background:none;color:var(--none);text-decoration:underline}
-button.only{width:3.2em}
-.lg-foot{display:flex;justify-content:space-between;align-items:center;gap:8px;font-size:12px;color:var(--mute);border-top:1px solid var(--line);padding:2px 0 0 6px;margin-top:3px}
+button.all{min-height:30px;padding:2px 6px;font-size:12px;border:0;background:none;color:var(--none);text-decoration:underline}
+/* "Only" radios: a column at the right of the key; All at the bottom. */
+.lg .only{display:grid;place-items:center;width:2.6em;min-height:30px;cursor:pointer;flex:none}
+.lg .only input{width:16px;height:16px;margin:0;accent-color:var(--band);cursor:pointer}
+.lg-head,.lg-foot{font-size:12px;color:var(--mute)}
+.lg-head span:first-child,.lg-foot span:first-child{flex:1;padding-left:6px}
+.lg-head .oh{width:2.6em;text-align:center;flex:none}
+.lg-foot{border-top:1px solid var(--line);margin-top:3px;padding-top:2px}
 .lg .t:focus-visible,.chip:focus-visible{outline:3px solid #ffb81c;outline-offset:1px}
 #load{position:absolute;inset:0;display:grid;place-items:center;z-index:600;background:#e8ecef;color:var(--mute)}
 .panel{overflow-y:auto;padding:14px 16px 24px}
@@ -189,9 +194,11 @@ L.tileLayer(ESRI + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {pan
 map.createPane('ctx').style.zIndex = 350;
 const parkLayer = L.layerGroup().addTo(map), dotLayer = L.layerGroup().addTo(map);
 const toggle = (k, cls) => `<button type="button" class="${cls}" data-k="${k}" aria-pressed="true" style="--c:${css(k)}"><span class="sw"></span><span class="lb">${LABEL[k]}</span><b class="n"></b></button>`;
-$('#legend').innerHTML = KEYS.map(k => `<div class="lg">${toggle(k, 't')}<button type="button" class="only" data-only="${k}" aria-label="Show only ${LABEL[k]}">only</button></div>`).join('') +
+const only = (v, name) => `<label class="only"><input type="radio" name="only" value="${v}" aria-label="${name}"></label>`;
+$('#legend').innerHTML = `<div class="lg lg-head"><span>Click a row to show or hide</span><span class="oh">Only</span></div>` +
+  KEYS.map(k => `<div class="lg">${toggle(k, 't')}${only(k, 'Show only ' + LABEL[k])}</div>`).join('') +
   `<div class="lg"><button type="button" class="t" data-k="lat" aria-pressed="true" style="--c:${css('lat')}"><span class="sw" style="opacity:.55"></span><span class="lb">50%+ Latino neighborhoods</span><b></b></button></div>` +
-  `<div class="lg-foot"><span>Click to show or hide</span><button type="button" class="all">Show all</button></div>`;
+  `<div class="lg lg-foot"><span>All marks</span>${only('all', 'Show all marks')}</div>`;
 $('#tally').innerHTML = KEYS.map(k => toggle(k, 'chip')).join('') + '<button type="button" class="all" hidden>Show all</button>';
 function setShade() { if (S.latLayer) { if (S.shade) S.latLayer.addTo(map); else map.removeLayer(S.latLayer); } }
 function onToggle(e) {
@@ -199,12 +206,12 @@ function onToggle(e) {
   const k = b.dataset.k;
   if (k === 'lat') { S.shade = !S.shade; setShade(); }
   else if (k) { if (S.on.has(k)) S.on.delete(k); else S.on.add(k); }
-  else if (b.dataset.only) S.on = new Set([b.dataset.only]);
   else if (b.classList.contains('all')) S.on = new Set(KEYS);
   else return;
   drawList();
 }
 $('#legend').addEventListener('click', onToggle);
+$('#legend').addEventListener('change', e => { const v = e.target.value; S.on = new Set(v === 'all' ? KEYS : [v]); drawList(); });
 $('#tally').addEventListener('click', onToggle);
 function drawToggles(c) {
   document.querySelectorAll('#legend [data-k], #tally [data-k]').forEach(b => {
@@ -213,7 +220,7 @@ function drawToggles(c) {
     if (k !== 'lat') b.querySelector('.n').textContent = (c[k] || 0).toLocaleString();
   });
   const all = S.on.size === KEYS.length;
-  $('#legend .all').disabled = all;
+  document.querySelectorAll('#legend [name=only]').forEach(r => { r.checked = r.value === 'all' ? all : S.on.size === 1 && S.on.has(r.value); });
   $('#tally .all').hidden = all;
 }
 function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.3 : 0.65, opacity: 1}; }
