@@ -14,10 +14,10 @@
    Map left, panel right (stacked under 900px). Park colors are the team's marks. */
 :root{--bg:#f4f6f8;--ink:#16212b;--mute:#4d5b66;--card:#fff;--line:#d5dde3;--band:#003b5c;--lat:#e9a23b;
 --brand:#2774ae;
-/* Mark colors, checked with the dataviz palette validator (all pairs, light gray basemap): parks start green (LPPI park greens);
-   blues are picks (UCLA blue = Worth it, darkest blue = sent); Skip is a light gray that recedes. Worst colorblind pair is
-   Not marked vs Maybe (deltaE 7.4), backed up by fill strength (unmarked parks are paler) and the key toggles. */
---none:#2e8b57;--none-line:#1b7a3f;--yes:#2774ae;--maybe:#9a5c00;--no:#949494;--no-ink:#5f5f5f;--split:#7048e8;--sent:#003b5c}
+/* Mark colors, checked with the dataviz palette validator (all pairs, light gray basemap): parks are shades of green
+   (pale with a green ring = not marked yet, deep green = Worth it); darkest blue = sent; Skip is a light gray that recedes.
+   Worst colorblind pair is Worth it vs Maybe (deltaE 8.1). Pressed buttons use the darker -ink steps so white text stays AA. */
+--none:#a1d99b;--none-line:#2e8b57;--yes:#146b34;--maybe:#c26a00;--maybe-ink:#9a5c00;--no:#949494;--no-ink:#5f5f5f;--split:#7048e8;--sent:#003b5c}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 .top{background:var(--band);color:#fff;padding:18px max(3vw,16px) 16px}
@@ -34,7 +34,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-u
 .lg{display:flex;align-items:center;gap:2px}
 .lg .t{all:unset;box-sizing:border-box;flex:1;display:grid;grid-template-columns:14px 1fr auto;gap:8px;align-items:center;min-height:30px;padding:2px 6px;border-radius:6px;cursor:pointer}
 @media(hover:hover){.lg .t:hover,.chip:hover{background:#eef2f5}}
-.sw{width:12px;height:12px;border-radius:3px;border:2px solid var(--c);background:var(--c);display:inline-block;flex:none}
+.sw{width:12px;height:12px;border-radius:3px;border:2px solid var(--c2,var(--c));background:var(--c);display:inline-block;flex:none}
 [aria-pressed=false] .sw{background:transparent}
 [aria-pressed=false] .lb{color:var(--mute);text-decoration:line-through}
 .lg .n{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;font-weight:400;padding-left:8px}
@@ -73,7 +73,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .flag{font-size:13px;border-left:3px solid var(--maybe);padding:2px 8px;margin:6px 0}
 .votebar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
 .votebar button[aria-pressed=true]{color:#fff;border-color:transparent}
-.v-yes[aria-pressed=true]{background:var(--yes)}.v-maybe[aria-pressed=true]{background:var(--maybe)}.v-no[aria-pressed=true]{background:var(--no-ink)}
+.v-yes[aria-pressed=true]{background:var(--yes)}.v-maybe[aria-pressed=true]{background:var(--maybe-ink)}.v-no[aria-pressed=true]{background:var(--no-ink)}
 .others{list-style:none;margin:8px 0 0;padding:0;font-size:14px;display:grid;gap:6px}
 .others q{display:block;color:var(--mute);quotes:none}
 .hint{color:var(--mute);font-size:14px;margin:4px 0}
@@ -196,7 +196,7 @@ map.getPane('labels').style.pointerEvents = 'none';
 L.tileLayer(ESRI + 'World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {pane:'labels', maxZoom:17, maxNativeZoom:16}).addTo(map);
 map.createPane('ctx').style.zIndex = 350;
 const parkLayer = L.layerGroup().addTo(map), dotLayer = L.layerGroup().addTo(map);
-const toggle = (k, cls) => `<button type="button" class="${cls}" data-k="${k}" aria-pressed="true" style="--c:${css(k)}"><span class="sw"></span><span class="lb">${LABEL[k]}</span><b class="n"></b></button>`;
+const toggle = (k, cls) => `<button type="button" class="${cls}" data-k="${k}" aria-pressed="true" style="--c:${css(k)}${k === 'none' ? ';--c2:' + css('none-line') : ''}"><span class="sw"></span><span class="lb">${LABEL[k]}</span><b class="n"></b></button>`;
 const only = (v, name) => `<label class="only"><input type="radio" name="only" value="${v}" aria-label="${name}"></label>`;
 $('#legend').innerHTML = KEYS.map(k => `<div class="lg">${toggle(k, 't')}${only(k, 'Show only ' + LABEL[k])}</div>`).join('') +
   `<div class="lg"><button type="button" class="t" data-k="lat" aria-pressed="true" style="--c:${css('lat')}"><span class="sw" style="opacity:.55"></span><span class="lb">50%+ Latino neighborhoods</span><b></b></button></div>` +
@@ -225,8 +225,8 @@ function drawToggles(c) {
   document.querySelectorAll('#legend [name=only]').forEach(r => { r.checked = r.value === 'all' ? all : S.on.size === 1 && S.on.has(r.value); });
   $('#tally .all').hidden = all;
 }
-function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : st === 'none' ? css('none-line') : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.3 : 0.65, opacity: 1}; }
-function dotStyle(p) { const on = S.sel === p.id; return {radius: on ? 7 : p.acres >= 50 ? 5 : 3.5, color: on ? '#111' : '#fff', weight: on ? 2 : 1, fillColor: css(status(p)), fillOpacity: 1}; }
+function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : st === 'none' ? css('none-line') : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.55 : 0.7, opacity: 1}; }
+function dotStyle(p) { const on = S.sel === p.id, st = status(p); return {radius: on ? 7 : p.acres >= 50 ? 5 : 3.5, color: on ? '#111' : st === 'none' ? css('none-line') : '#fff', weight: on ? 2 : st === 'none' ? 1.5 : 1, fillColor: css(st), fillOpacity: 1}; }
 function restyle() { for (const p of S.parks) { S.layers[p.id].setStyle(styleFor(p)); S.dots[p.id].setStyle(dotStyle(p)); } if (S.sel && S.dots[S.sel]) S.dots[S.sel].bringToFront(); }
 function showByZoom() { const z = map.getZoom(); if (z >= 12.5 && map.hasLayer(dotLayer)) map.removeLayer(dotLayer); if (z < 12.5 && !map.hasLayer(dotLayer)) map.addLayer(dotLayer); }
 map.on('zoomend', showByZoom);
@@ -246,7 +246,7 @@ function drawList() {
     if (on !== parkLayer.hasLayer(S.layers[p.id])) { if (on) { parkLayer.addLayer(S.layers[p.id]); dotLayer.addLayer(S.dots[p.id]); } else { parkLayer.removeLayer(S.layers[p.id]); dotLayer.removeLayer(S.dots[p.id]); } }
   }
   $('#count').textContent = !S.on.size ? 'No marks turned on: click one in the key' : shown.length > 200 ? `Showing 200 of ${shown.length.toLocaleString()} parks` : `${shown.length.toLocaleString()} park${shown.length === 1 ? '' : 's'}`;
-  $('#list').innerHTML = shown.slice(0, 200).map(p => `<li><button type="button" data-id="${esc(p.id)}"><span class="dot" style="background:${css(status(p))}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${acresTxt(p.acres)} ac · ${p.lat ?? '–'}% Latino</span></button></li>`).join('');
+  $('#list').innerHTML = shown.slice(0, 200).map(p => `<li><button type="button" data-id="${esc(p.id)}"><span class="dot" style="background:${css(status(p))}${status(p) === 'none' ? ';box-shadow:inset 0 0 0 2px ' + css('none-line') : ''}"></span><span class="nm">${esc(p.name)}</span><span class="meta">${acresTxt(p.acres)} ac · ${p.lat ?? '–'}% Latino</span></button></li>`).join('');
 }
 function drawWho() {
   const box = $('#whocard');
