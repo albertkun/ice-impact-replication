@@ -13,7 +13,11 @@
 /* LPPI look, as on the large-parks map: #003B5C title band, UCLA blue, Barlow Condensed + Inter.
    Map left, panel right (stacked under 900px). Park colors are the team's marks. */
 :root{--bg:#f4f6f8;--ink:#16212b;--mute:#4d5b66;--card:#fff;--line:#d5dde3;--band:#003b5c;--lat:#e9a23b;
---none:#2774ae;--yes:#1b7a3f;--maybe:#9a5c00;--no:#6b6b6b;--split:#b83280;--sent:#003b5c}
+--brand:#2774ae;
+/* Mark colors, checked with the dataviz palette validator (all pairs, light gray basemap): parks start green (LPPI park greens);
+   blues are picks (UCLA blue = Worth it, darkest blue = sent); Skip is a light gray that recedes. Worst colorblind pair is
+   Not marked vs Maybe (deltaE 7.4), backed up by fill strength (unmarked parks are paler) and the key toggles. */
+--none:#2e8b57;--none-line:#1b7a3f;--yes:#2774ae;--maybe:#9a5c00;--no:#949494;--no-ink:#5f5f5f;--split:#7048e8;--sent:#003b5c}
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-ui,sans-serif;overflow-x:clip}
 .top{background:var(--band);color:#fff;padding:18px max(3vw,16px) 16px}
@@ -34,7 +38,7 @@ body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.5 Inter,system-u
 [aria-pressed=false] .sw{background:transparent}
 [aria-pressed=false] .lb{color:var(--mute);text-decoration:line-through}
 .lg .n{font-variant-numeric:tabular-nums;color:var(--mute);font-size:12px;font-weight:400;padding-left:8px}
-button.all{min-height:30px;padding:2px 6px;font-size:12px;border:0;background:none;color:var(--none);text-decoration:underline}
+button.all{min-height:30px;padding:2px 6px;font-size:12px;border:0;background:none;color:var(--brand);text-decoration:underline}
 /* "Only" radios: a column at the right of the key; All at the bottom. */
 .lg .only{display:grid;place-items:center;width:2.6em;min-height:30px;cursor:pointer;flex:none}
 .lg .only input{width:16px;height:16px;margin:0;accent-color:var(--band);cursor:pointer}
@@ -59,7 +63,7 @@ input[type=search],input[type=text],input[type=password],select,textarea{width:1
 .types{display:flex;flex-wrap:wrap;gap:4px 12px}
 .types label{display:flex;align-items:center;gap:6px;color:var(--ink);font-size:14px}
 button{cursor:pointer;border-radius:6px;border:1px solid var(--line);background:var(--card);padding:8px 12px;min-height:44px}
-button.primary{background:var(--none);border-color:var(--none);color:#fff}
+button.primary{background:var(--brand);border-color:var(--brand);color:#fff}
 button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #ffb81c;outline-offset:1px}
 button:disabled{opacity:.5;cursor:not-allowed}
 .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;margin-bottom:12px}
@@ -69,7 +73,7 @@ button:disabled{opacity:.5;cursor:not-allowed}
 .flag{font-size:13px;border-left:3px solid var(--maybe);padding:2px 8px;margin:6px 0}
 .votebar{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin:8px 0}
 .votebar button[aria-pressed=true]{color:#fff;border-color:transparent}
-.v-yes[aria-pressed=true]{background:var(--yes)}.v-maybe[aria-pressed=true]{background:var(--maybe)}.v-no[aria-pressed=true]{background:var(--no)}
+.v-yes[aria-pressed=true]{background:var(--yes)}.v-maybe[aria-pressed=true]{background:var(--maybe)}.v-no[aria-pressed=true]{background:var(--no-ink)}
 .others{list-style:none;margin:8px 0 0;padding:0;font-size:14px;display:grid;gap:6px}
 .others q{display:block;color:var(--mute);quotes:none}
 .hint{color:var(--mute);font-size:14px;margin:4px 0}
@@ -221,7 +225,7 @@ function drawToggles(c) {
   document.querySelectorAll('#legend [name=only]').forEach(r => { r.checked = r.value === 'all' ? all : S.on.size === 1 && S.on.has(r.value); });
   $('#tally .all').hidden = all;
 }
-function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.3 : 0.65, opacity: 1}; }
+function styleFor(p) { const st = status(p), c = css(st), on = S.sel === p.id; return {color: on ? '#111' : st === 'none' ? css('none-line') : c, weight: on ? 3 : 1, fillColor: c, fillOpacity: st === 'none' ? 0.3 : 0.65, opacity: 1}; }
 function dotStyle(p) { const on = S.sel === p.id; return {radius: on ? 7 : p.acres >= 50 ? 5 : 3.5, color: on ? '#111' : '#fff', weight: on ? 2 : 1, fillColor: css(status(p)), fillOpacity: 1}; }
 function restyle() { for (const p of S.parks) { S.layers[p.id].setStyle(styleFor(p)); S.dots[p.id].setStyle(dotStyle(p)); } if (S.sel && S.dots[S.sel]) S.dots[S.sel].bringToFront(); }
 function showByZoom() { const z = map.getZoom(); if (z >= 12.5 && map.hasLayer(dotLayer)) map.removeLayer(dotLayer); if (z < 12.5 && !map.hasLayer(dotLayer)) map.addLayer(dotLayer); }
