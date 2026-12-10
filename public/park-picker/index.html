@@ -40,7 +40,6 @@ button.all{min-height:30px;padding:2px 6px;font-size:12px;border:0;background:no
 .lg .only input{width:16px;height:16px;margin:0;accent-color:var(--band);cursor:pointer}
 .lg-head,.lg-foot{font-size:12px;color:var(--mute)}
 .lg-head span:first-child,.lg-foot span:first-child{flex:1;padding-left:6px}
-.lg-head .oh{width:2.6em;text-align:center;flex:none}
 .lg-foot{border-top:1px solid var(--line);margin-top:3px;padding-top:2px}
 .lg .t:focus-visible,.chip:focus-visible{outline:3px solid #ffb81c;outline-offset:1px}
 #load{position:absolute;inset:0;display:grid;place-items:center;z-index:600;background:#e8ecef;color:var(--mute)}
@@ -195,7 +194,7 @@ map.createPane('ctx').style.zIndex = 350;
 const parkLayer = L.layerGroup().addTo(map), dotLayer = L.layerGroup().addTo(map);
 const toggle = (k, cls) => `<button type="button" class="${cls}" data-k="${k}" aria-pressed="true" style="--c:${css(k)}"><span class="sw"></span><span class="lb">${LABEL[k]}</span><b class="n"></b></button>`;
 const only = (v, name) => `<label class="only"><input type="radio" name="only" value="${v}" aria-label="${name}"></label>`;
-$('#legend').innerHTML = `<div class="lg lg-head"><span>Click a row to show or hide</span><span class="oh">Only</span></div>` +
+$('#legend').innerHTML = `<div class="lg lg-head"><span>Click a row to show or hide</span></div>` +
   KEYS.map(k => `<div class="lg">${toggle(k, 't')}${only(k, 'Show only ' + LABEL[k])}</div>`).join('') +
   `<div class="lg"><button type="button" class="t" data-k="lat" aria-pressed="true" style="--c:${css('lat')}"><span class="sw" style="opacity:.55"></span><span class="lb">50%+ Latino neighborhoods</span><b></b></button></div>` +
   `<div class="lg lg-foot"><span>All marks</span>${only('all', 'Show all marks')}</div>`;
